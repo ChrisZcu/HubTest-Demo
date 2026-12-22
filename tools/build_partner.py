@@ -2,7 +2,7 @@
 """从提交内容构建伙伴包。内网检查和 GitHub 上的独立重建运行同一份程序。
 
     build_partner.py build   partners/<id> --output 目录    # 首次构建：生成依赖锁和 build.json
-    build_partner.py rebuild partners/<id> --output 目录    # 用已提交的锁重建，并与 build.json 逐字节比较
+    build_partner.py rebuild partners/<id> --output 目录    # 从源码重新推导，并与仓库里的锁和 build.json 逐字节比较
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 if sys.version_info < (3, 11):
@@ -30,6 +31,9 @@ from toolchain import tool  # noqa: E402
 BUILDER_VERSION = "hub-build-v1"
 _GLOBAL_SELECTOR = re.compile(r"^(html|body|:root)\b|^\*(\s|:|$)")
 _HOST_TOKEN = re.compile(r"(?<![\w(-])--(partner|alayadb-ai|mantine)-[\w-]+\s*:")
+_LOCK_LINE = re.compile(r"[a-z0-9][a-z0-9._-]*==[A-Za-z0-9.!+_-]+( ; [^@\\]+)?( \\)?|    --hash=sha256:[0-9a-f]{64}( \\)?")
+_LOCKED_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+PYPI = "https://pypi.org/simple"
 _TIMEOUT = 300
 
 
@@ -40,7 +44,7 @@ def _json(value: object) -> str:
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
     # 不把本机的凭据和代理以外的环境带进构建。
     keep = {"PATH", "HOME", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
-            "UV_CACHE_DIR", "UV_DEFAULT_INDEX", "SSL_CERT_FILE"}
+            "UV_CACHE_DIR", "SSL_CERT_FILE"}
     return subprocess.run(command, cwd=cwd, env={key: value for key, value in os.environ.items() if key in keep},
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=_TIMEOUT, check=False)
 
@@ -86,20 +90,26 @@ def _require_scoped(css: str) -> None:
         raise SubmissionError(["样式不能改写 AlayaBox 的全局变量，请改用伙伴自己的变量名。"])
 
 
-def _lock(requirements: str, contract: dict, existing: str | None, cache: Path) -> str:
-    """生成同时适用于各平台的依赖锁。给了已有的锁就沿用其中的版本。"""
+def _lock(requirements: str, contract: dict, locked_at: str, cache: Path) -> str:
+    """生成同时适用于各平台的依赖锁。
+
+    只看 locked_at 之前发布到 PyPI 的文件，所以任何人都能从源码重新推导出同一份锁，
+    不需要相信生成它的那台机器。
+    """
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         (root / "requirements.in").write_text(requirements + "\n" + "\n".join(contract["sdkDependencies"]) + "\n", encoding="utf-8")
-        lock = root / "requirements.lock"
-        if existing is not None:
-            lock.write_text(existing, encoding="utf-8")
         result = _run([str(tool("uv", cache)), "pip", "compile", "requirements.in", "--universal", "--generate-hashes",
                        "--python-version", contract["pythonMinor"], "--no-build", "--no-header", "--no-annotate",
-                       "--no-emit-index-url", "--no-emit-find-links", "--no-config", "--output-file", "requirements.lock"], root)
+                       "--no-emit-index-url", "--no-emit-find-links", "--no-config", "--default-index", PYPI,
+                       "--exclude-newer", locked_at, "--output-file", "requirements.lock"], root)
         if result.returncode:
             raise SubmissionError(["依赖锁定失败：" + result.stderr.strip()[-2000:]])
-        return lock.read_text(encoding="utf-8")
+        lock = (root / "requirements.lock").read_text(encoding="utf-8")
+    unexpected = [line for line in lock.splitlines() if line.strip() and not _LOCK_LINE.fullmatch(line)]
+    if unexpected:
+        raise SubmissionError(["依赖锁里出现了 PyPI 以外的来源：" + unexpected[0]])
+    return lock
 
 
 def _platforms(lock: str, contract: dict, cache: Path) -> list[str]:
@@ -110,7 +120,7 @@ def _platforms(lock: str, contract: dict, cache: Path) -> list[str]:
         (root / "requirements.lock").write_text(lock, encoding="utf-8")
         for name, triple in contract["platforms"].items():
             result = _run([str(tool("uv", cache)), "pip", "install", "--dry-run", "--no-config", "--no-build", "--require-hashes", "--no-deps",
-                           "--python-platform", triple, "--python-version", contract["pythonMinor"], "--target", "target",
+                           "--default-index", PYPI, "--python-platform", triple, "--python-version", contract["pythonMinor"], "--target", "target",
                            "-r", "requirements.lock"], root)
             if result.returncode:
                 reasons.append(f"{name}：{result.stderr.strip()[-600:]}")
@@ -121,7 +131,9 @@ def _platforms(lock: str, contract: dict, cache: Path) -> list[str]:
     return supported
 
 
-def build(partner: Path, output: Path, cache: Path, *, lock: str | None = None) -> dict:
+def build(partner: Path, output: Path, cache: Path, *, locked_at: str) -> dict:
+    if not isinstance(locked_at, str) or not _LOCKED_AT.fullmatch(locked_at):
+        raise SubmissionError(["build.json 的依赖锁定时间无效。"])
     contract = json.loads((HERE / "contract.json").read_text(encoding="utf-8"))
     submission = partner / "submission"
     facts, files, appearance = read_submission(submission)
@@ -137,9 +149,7 @@ def build(partner: Path, output: Path, cache: Path, *, lock: str | None = None) 
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode())
     _bundle(files, appearance, metadata, package, cache)
-    locked = _lock(files.get("backend/requirements.txt", ""), contract, lock, cache)
-    if lock is not None and locked != lock:
-        raise SubmissionError(["依赖锁与依赖声明不一致。"])
+    locked = _lock(files.get("backend/requirements.txt", ""), contract, locked_at, cache)
     platforms = _platforms(locked, contract, cache)
     (package / "backend/requirements.lock").write_bytes(locked.encode())
     (package / "backend/workshop-environment.json").write_bytes(_json({
@@ -151,7 +161,7 @@ def build(partner: Path, output: Path, cache: Path, *, lock: str | None = None) 
         "schemaVersion": 1, "builder": BUILDER_VERSION, "partnerId": facts["partnerId"], "version": facts["version"],
         "sourceDigest": package_digest(submission),
         "name": metadata["name"].strip(), "description": metadata.get("description", ""), "icon": metadata.get("icon", ""),
-        "notes": facts["notes"], "license": facts.get("license"), "termsVersion": facts["termsVersion"],
+        "notes": facts["notes"], "license": facts.get("license"), "termsVersion": facts["termsVersion"], "lockedAt": locked_at,
         "permissions": sorted(set(metadata.get("permissions", []))), "externalHosts": external_hosts(files),
         "platforms": platforms, "minBoxVersion": contract["minBoxVersion"],
         # zip 的字节取决于压缩库版本，不能跨机器比较；这里只记内容，zip 的摘要以发布附件为准。
@@ -172,11 +182,13 @@ def main() -> int:
     partner = options.partner.resolve()
     try:
         if options.mode == "build":
-            build(partner, options.output, options.cache.resolve())
+            build(partner, options.output, options.cache.resolve(), locked_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         else:
-            build(partner, options.output, options.cache.resolve(), lock=(partner / "requirements.lock").read_bytes().decode())
-            if (options.output / "build.json").read_bytes() != (partner / "build.json").read_bytes():
-                raise SubmissionError(["重建结果与仓库里的 build.json 不一致。"])
+            committed = json.loads((partner / "build.json").read_text(encoding="utf-8"))
+            build(partner, options.output, options.cache.resolve(), locked_at=committed["lockedAt"])
+            for name in ("requirements.lock", "build.json"):
+                if (options.output / name).read_bytes() != (partner / name).read_bytes():
+                    raise SubmissionError([f"重建结果与仓库里的 {name} 不一致。"])
     except SubmissionError as exc:
         print("\n".join(exc.problems), file=sys.stderr)
         return 1

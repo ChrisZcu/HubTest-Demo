@@ -13,6 +13,8 @@ VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 _FIELDS = {"schemaVersion": int, "partnerId": str, "version": str, "notes": str, "termsVersion": str}
 _PLATFORM_MODULES = {"backend", "alayapilot", "alayadata", "alayamem"}
 _PLATFORM_PACKAGES = {"alayapilot", "alayadata", "alayamem", "alayaboxpartnersdk"}
+# 安装时会被忽略的名字，留在包里会让内容核对失败。
+_RESERVED_NAMES = {".ds_store", ".idea", ".vscode", ".local_source_sha256"}
 _REQUIREMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9._, -]+\])?\s*([<>=!~]=?[^;@]*)?(;.*)?")
 _HOST = re.compile(r"\b(?:https?|wss?)://([A-Za-z0-9.-]+)")
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "www.w3.org"}
@@ -62,7 +64,7 @@ def read_submission(root: Path) -> tuple[dict, dict[str, str], str]:
             except UnicodeDecodeError:
                 problems.append(f"{name}：只能提交 UTF-8 文本文件。")
             except PackageError:
-                problems.append(f"{name}：文件名不能在 macOS 和 Windows 上通用。")
+                problems.append(f"{name}：文件名或目录名不受支持，请改名或移除。")
     if problems:
         raise SubmissionError(problems)
     return facts, files, appearance
@@ -90,6 +92,9 @@ def check_submission(facts: dict, files: dict[str, str], appearance: str) -> dic
     for name, content in files.items():
         if name.endswith(".py"):
             problems += _python_problems(name, content)
+        reserved = _RESERVED_NAMES.intersection(name.casefold().split("/"))
+        if reserved and not name.startswith("frontend-src/"):
+            problems.append(f"{name}：{'、'.join(sorted(reserved))} 是平台保留的名字，请改名或移除。")
     problems += _requirement_problems(files.get("backend/requirements.txt", ""))
     for name in ("frontend/index.js", "frontend/index.css", "backend/requirements.lock",
                  "backend/workshop-environment.json", "backend/editable-dependencies.json"):
