@@ -34,6 +34,8 @@ _HOST_TOKEN = re.compile(r"(?<![\w(-])--(partner|alayadb-ai|mantine)-[\w-]+\s*:"
 _LOCK_LINE = re.compile(r"[a-z0-9][a-z0-9._-]*==[A-Za-z0-9.!+_-]+( ; [^@\\]+)?( \\)?|    --hash=sha256:[0-9a-f]{64}( \\)?")
 _LOCKED_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 PYPI = "https://pypi.org/simple"
+# 连不上依赖源不是作者的问题，要重试而不是退回。
+_NETWORK = re.compile(r"Failed to fetch|error sending request|Could not connect|timed out|HTTP status server error", re.I)
 _TIMEOUT = 300
 
 
@@ -47,6 +49,13 @@ def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
             "UV_CACHE_DIR", "SSL_CERT_FILE"}
     return subprocess.run(command, cwd=cwd, env={key: value for key, value in os.environ.items() if key in keep},
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=_TIMEOUT, check=False)
+
+
+def _uv(arguments: list[str], root: Path, cache: Path) -> subprocess.CompletedProcess:
+    result = _run([str(tool("uv", cache)), "pip", *arguments], root)
+    if result.returncode and _NETWORK.search(result.stderr):
+        raise RuntimeError("暂时连不上 PyPI：" + result.stderr.strip()[-600:])
+    return result
 
 
 def _bundle(files: dict[str, str], appearance: str, metadata: dict, package: Path, cache: Path) -> None:
@@ -99,10 +108,10 @@ def _lock(requirements: str, contract: dict, locked_at: str, cache: Path) -> str
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         (root / "requirements.in").write_text(requirements + "\n" + "\n".join(contract["sdkDependencies"]) + "\n", encoding="utf-8")
-        result = _run([str(tool("uv", cache)), "pip", "compile", "requirements.in", "--universal", "--generate-hashes",
+        result = _uv(["compile", "requirements.in", "--universal", "--generate-hashes",
                        "--python-version", contract["pythonMinor"], "--no-build", "--no-header", "--no-annotate",
                        "--no-emit-index-url", "--no-emit-find-links", "--no-config", "--default-index", PYPI,
-                       "--exclude-newer", locked_at, "--output-file", "requirements.lock"], root)
+                       "--exclude-newer", locked_at, "--output-file", "requirements.lock"], root, cache)
         if result.returncode:
             raise SubmissionError(["依赖锁定失败：" + result.stderr.strip()[-2000:]])
         lock = (root / "requirements.lock").read_text(encoding="utf-8")
@@ -119,9 +128,9 @@ def _platforms(lock: str, contract: dict, cache: Path) -> list[str]:
         root = Path(folder)
         (root / "requirements.lock").write_text(lock, encoding="utf-8")
         for name, triple in contract["platforms"].items():
-            result = _run([str(tool("uv", cache)), "pip", "install", "--dry-run", "--no-config", "--no-build", "--require-hashes", "--no-deps",
+            result = _uv(["install", "--dry-run", "--no-config", "--no-build", "--require-hashes", "--no-deps",
                            "--default-index", PYPI, "--python-platform", triple, "--python-version", contract["pythonMinor"], "--target", "target",
-                           "-r", "requirements.lock"], root)
+                           "-r", "requirements.lock"], root, cache)
             if result.returncode:
                 reasons.append(f"{name}：{result.stderr.strip()[-600:]}")
             else:

@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from alayabox_shared.partner_package import PackageError, portable_path
+from alayabox_shared.partner_package import PackageError, portable_path, require_distinct_paths
 
 PARTNER_ID = re.compile(r"created-[0-9a-f]{32}")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -65,6 +65,10 @@ def read_submission(root: Path) -> tuple[dict, dict[str, str], str]:
                 problems.append(f"{name}：只能提交 UTF-8 文本文件。")
             except PackageError:
                 problems.append(f"{name}：文件名或目录名不受支持，请改名或移除。")
+    try:
+        require_distinct_paths(files)
+    except PackageError as exc:
+        problems.append(str(exc))
     if problems:
         raise SubmissionError(problems)
     return facts, files, appearance

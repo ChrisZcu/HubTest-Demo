@@ -2,18 +2,21 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import shutil
 import stat
+import unicodedata
 import zipfile
 import zlib
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 from alayabox_shared.filesystem_paths import filesystem_path
 
 _DEVELOPMENT_PARTS = {".git", "__pycache__", ".venv", "venv", "logs"}
 _RUNTIME_DIRECTORIES = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", ".local", ".cache", ".build", "logs"}
-_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+_RESERVED = {"con", "prn", "aux", "nul", "clock$", "conin$", "conout$", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+# macOS 和 Windows 文件系统对单个名字的上限。
+_NAME_BYTES = 255
 _CHUNK = 1024 * 1024
 # 固定时间戳，同样的内容打出同样的 zip。
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
@@ -29,12 +32,24 @@ def portable_path(value: str) -> str:
     if (not value or "\\" in value or "\x00" in value or path.is_absolute()
         or value != path.as_posix()
         or any(part in {".", ".."} or any(c in part for c in ':<>"|?*') or any(ord(c) < 32 for c in part)
-               or part.rstrip(" .") != part or part.split(".")[0].lower() in _RESERVED
+               or part.rstrip(" .") != part or part.split(".")[0].lower() in _RESERVED or len(part.encode("utf-8", "surrogatepass")) > _NAME_BYTES
                for part in path.parts)
         or any(part.casefold() in _RUNTIME_DIRECTORIES for part in path.parts)
         or ((path.name == ".env" or path.name.startswith(".env.")) and path.name not in {".env.example", ".env.sample"})):
         raise PackageError("只能编辑伙伴项目内可跨平台使用的源码、Skill 和资源相对路径。")
     return value
+
+
+def require_distinct_paths(names: Iterable[str]) -> None:
+    """拒绝在不区分大小写的文件系统上会互相覆盖或合并的路径。"""
+    kinds: dict[str, tuple[str, bool]] = {}
+    for name in names:
+        path = PurePosixPath(name)
+        for item, is_file in ((path, True), *((parent, False) for parent in path.parents if parent.parts)):
+            value = item.as_posix()
+            known = kinds.setdefault(unicodedata.normalize("NFC", value).casefold(), (value, is_file))
+            if known != (value, is_file):
+                raise PackageError(f"文件路径互相冲突：{value}")
 
 
 def package_digest(root: Path) -> str:
@@ -73,6 +88,7 @@ def pack_directory(root: Path, target: Path) -> dict[str, int | str]:
     root = filesystem_path(root)
     digest = package_digest(root)
     files = sorted((path for path in root.rglob("*") if path.is_file()), key=lambda item: item.relative_to(root).parts)
+    require_distinct_paths(path.relative_to(root).as_posix() for path in files)
     unpacked = 0
     with zipfile.ZipFile(filesystem_path(target), "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in files:
@@ -89,9 +105,9 @@ def pack_directory(root: Path, target: Path) -> dict[str, int | str]:
 
 
 def unpack_archive(archive_path: Path, target: Path, *, file_count: int, unpacked_size: int, digest: str) -> None:
-    """解到一个尚不存在的目录。任何一项对不上都删掉已解出的内容并报错。"""
+    """解到一个尚不存在的目录，它的上级目录必须已经存在。任何一项对不上都删掉已解出的内容并报错。"""
     target = filesystem_path(target)
-    target.mkdir(parents=True)
+    target.mkdir()
     try:
         _unpack(filesystem_path(archive_path), target, file_count, unpacked_size)
         if package_digest(target) != digest:
@@ -115,11 +131,10 @@ def _unpack(archive_path: Path, target: Path, file_count: int, unpacked_size: in
             mode = entry.external_attr >> 16
             if entry.is_dir() or entry.flag_bits & 0x1 or (mode and not stat.S_ISREG(mode)):
                 raise PackageError("伙伴包只能包含普通文件。")
-            if name.casefold() in seen:
+            if name in seen:
                 raise PackageError("伙伴包含有重复的文件路径。")
-            seen.add(name.casefold())
-        if any(parent.as_posix() in seen for name in seen for parent in PurePosixPath(name).parents):
-            raise PackageError("伙伴包里同一个路径既是文件又是目录。")
+            seen.add(name)
+        require_distinct_paths(seen)
         remaining = unpacked_size
         for entry in entries:
             destination = target / entry.filename
