@@ -1,0 +1,59 @@
+{
+  "id": "created-2d5efe7c4af792fea501a0ccd62c8555",
+  "name": "市场测试伙伴",
+  "version": "1.0.0",
+  "description": "用于验证 AlayaHub 上架与安装流程的测试伙伴。",
+  "author": "我的创作",
+  "icon": "bot",
+  "frontend": {
+    "uiApiVersion": "2"
+  },
+  "runtimeRequirements": {
+    "launchProtocol": "env-v1"
+  },
+  "permissions": [
+    "model.run",
+    "knowledge.read"
+  ],
+  "partner": {
+    "id": "created-2d5efe7c4af792fea501a0ccd62c8555",
+    "name": "市场测试伙伴",
+    "skills": [],
+    "tools": [],
+    "agents": [
+      {
+        "id": "assistant",
+        "name": "市场测试伙伴",
+        "role": "市场测试伙伴",
+        "instructions": "用于验证 AlayaHub 上架与安装流程的测试伙伴。",
+        "entryPoints": [
+          "main",
+          "dock"
+        ],
+        "skillRefs": [],
+        "toolRefs": [],
+        "tools": {
+          "hostCapabilities": [
+            "plan",
+            "knowledge.search",
+            "web.read"
+          ]
+        },
+        "capabilities": {
+          "attachments": true,
+          "citations": true,
+          "tools": true,
+          "workspaceContext": false
+        }
+      }
+    ],
+    "workspace": {
+      "id": "workspace",
+      "title": "市场测试伙伴",
+      "conversation": {
+        "welcomeTitle": "市场测试伙伴",
+        "composerPlaceholder": "告诉我你想做什么"
+      }
+    }
+  }
+}

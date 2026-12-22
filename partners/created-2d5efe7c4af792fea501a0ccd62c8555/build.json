@@ -1,0 +1,28 @@
+{
+  "builder": "hub-build-v1",
+  "description": "用于验证 AlayaHub 上架与安装流程的测试伙伴。",
+  "externalHosts": [],
+  "icon": "bot",
+  "license": null,
+  "minBoxVersion": "2.0.2",
+  "name": "市场测试伙伴",
+  "notes": "第一个版本",
+  "package": {
+    "digest": "3f8df59959ee363701481279d96140f0e777566ff0d1b1c87a756e9900064876",
+    "fileCount": 6,
+    "unpackedSize": 19146
+  },
+  "partnerId": "created-2d5efe7c4af792fea501a0ccd62c8555",
+  "permissions": [
+    "knowledge.read",
+    "model.run"
+  ],
+  "platforms": [
+    "darwin-arm64",
+    "win32-amd64"
+  ],
+  "schemaVersion": 1,
+  "sourceDigest": "2639fbd276735de910196f69fd769e12d6e7b0099243ffbb62c946e4075e40bf",
+  "termsVersion": "2026-12-23",
+  "version": "1.0.0"
+}
