@@ -47,7 +47,10 @@ def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
     # 不把本机的凭据和代理以外的环境带进构建。
     keep = {"PATH", "HOME", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
             "UV_CACHE_DIR", "SSL_CERT_FILE"}
-    return subprocess.run(command, cwd=cwd, env={key: value for key, value in os.environ.items() if key in keep},
+    environment = {key: value for key, value in os.environ.items() if key in keep}
+    # 只解析依赖，不需要另外下载 Python。
+    environment["UV_PYTHON_DOWNLOADS"] = "never"
+    return subprocess.run(command, cwd=cwd, env=environment,
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=_TIMEOUT, check=False)
 
 
@@ -58,25 +61,34 @@ def _uv(arguments: list[str], root: Path, cache: Path) -> subprocess.CompletedPr
     return result
 
 
+def _uv_problem(stderr: str) -> str:
+    """去掉工具自己的日志，只留结论。"""
+    found = re.search(r"^\s*(×|error:).*", stderr, re.M | re.S)
+    text = found[0] if found else stderr
+    return " ".join(re.sub(r"[×╰─▶│]|\berror:", " ", text).split())[:2000]
+
+
 def _bundle(files: dict[str, str], appearance: str, metadata: dict, package: Path, cache: Path) -> None:
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
+        # 与工坊相同：界面可以引用项目里的共享文件，并按项目自己的 tsconfig.json 编译。
         for name, content in files.items():
-            if name.startswith("frontend-src/"):
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(content.encode())
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content.encode())
+        output = root / ".hub-out"
         result = _run([str(tool("esbuild", cache)), "frontend-src/index.tsx", "--bundle", "--format=iife", "--platform=browser",
                        "--external:react", "--external:react-dom", "--external:@alayadb-ai/partner-ui",
                        "--jsx-factory=React.createElement", "--jsx-fragment=React.Fragment", "--log-level=warning",
-                       "--tsconfig-raw={}", "--metafile=meta.json", "--outfile=out/index.js"], root)
+                       "--metafile=" + str(output / "meta.json"), "--outfile=" + str(output / "index.js")], root)
         if result.returncode:
             raise SubmissionError(["界面编译失败：" + result.stderr.strip()[-2000:].replace(str(root), "")])
-        for name in json.loads((root / "meta.json").read_text(encoding="utf-8"))["inputs"]:
-            if not (root / name).resolve().is_relative_to(root / "frontend-src"):
+        for name in json.loads((output / "meta.json").read_text(encoding="utf-8"))["inputs"]:
+            resolved = (root / name).resolve()
+            if not resolved.is_relative_to(root) or "node_modules" in resolved.parts:
                 raise SubmissionError([f"界面引用了项目以外的文件：{name}"])
-        bundle = (root / "out/index.js").read_text(encoding="utf-8")
-        styles = root / "out/index.css"
+        bundle = (output / "index.js").read_text(encoding="utf-8")
+        styles = output / "index.css"
         if styles.exists():
             css = styles.read_text(encoding="utf-8")
             _require_scoped(css)
@@ -113,7 +125,7 @@ def _lock(requirements: str, contract: dict, locked_at: str, cache: Path) -> str
                        "--no-emit-index-url", "--no-emit-find-links", "--no-config", "--default-index", PYPI,
                        "--exclude-newer", locked_at, "--output-file", "requirements.lock"], root, cache)
         if result.returncode:
-            raise SubmissionError(["依赖锁定失败：" + result.stderr.strip()[-2000:]])
+            raise SubmissionError(["依赖无法安装：" + _uv_problem(result.stderr)])
         lock = (root / "requirements.lock").read_text(encoding="utf-8")
     unexpected = [line for line in lock.splitlines() if line.strip() and not _LOCK_LINE.fullmatch(line)]
     if unexpected:
@@ -132,7 +144,7 @@ def _platforms(lock: str, contract: dict, cache: Path) -> list[str]:
                            "--default-index", PYPI, "--python-platform", triple, "--python-version", contract["pythonMinor"], "--target", "target",
                            "-r", "requirements.lock"], root, cache)
             if result.returncode:
-                reasons.append(f"{name}：{result.stderr.strip()[-600:]}")
+                reasons.append(f"{name}：{_uv_problem(result.stderr)}")
             else:
                 supported.append(name)
     if not supported:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import stat
 import unicodedata
@@ -61,12 +62,31 @@ def package_digest(root: Path) -> str:
     root = filesystem_path(root)
     if root.is_symlink() or not root.is_dir():
         raise PackageError("伙伴包目录无效。")
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).parts):
+    paths = list(root.rglob("*"))
+    for path in paths:
         if path.is_symlink():
             raise PackageError("伙伴包不能包含符号链接。")
         if any(part in _DEVELOPMENT_PARTS for part in path.relative_to(root).parts):
             raise PackageError("伙伴交付包不能包含开发历史、环境、字节码或日志。")
+    return _digest(root, paths)
+
+
+def installed_digest(root: Path) -> str:
+    """安装后的目录里会多出运行环境和日志，跳过它们再算；没被改过时与安装包的摘要相同。"""
+    root = filesystem_path(root)
+    paths = []
+    for current, folders, files in os.walk(root):
+        folder = Path(current)
+        folders[:] = [name for name in folders if name not in _DEVELOPMENT_PARTS]
+        paths += [folder / name for name in files if name not in _DEVELOPMENT_PARTS]
+        if any((folder / name).is_symlink() for name in (*folders, *files)):
+            raise PackageError("伙伴包不能包含符号链接。")
+    return _digest(root, paths)
+
+
+def _digest(root: Path, paths: list[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(paths, key=lambda item: item.relative_to(root).parts):
         if path.is_file() and path.name != ".local_source_sha256":
             relative = path.relative_to(root).as_posix().encode()
             digest.update(len(relative).to_bytes(8, "big"))
