@@ -13,8 +13,8 @@ VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 _FIELDS = {"schemaVersion": int, "partnerId": str, "version": str, "notes": str, "termsVersion": str}
 _PLATFORM_MODULES = {"backend", "alayapilot", "alayadata", "alayamem"}
 _PLATFORM_PACKAGES = {"alayapilot", "alayadata", "alayamem", "alayaboxpartnersdk"}
-# 安装时会被忽略的名字，留在包里会让内容核对失败。
-_RESERVED_NAMES = {".ds_store", ".idea", ".vscode", ".local_source_sha256"}
+# 安装时会被忽略的名字，留在包里会让内容核对失败；.gitattributes 会让公开仓库里的源码和提交的不一样。
+_RESERVED_NAMES = {".gitattributes", ".ds_store", ".idea", ".vscode", ".local_source_sha256"}
 _REQUIREMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9._, -]+\])?\s*([<>=!~]=?[^;@]*)?(;.*)?")
 _HOST = re.compile(r"\b(?:https?|wss?)://([A-Za-z0-9.-]+)")
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "www.w3.org"}
@@ -97,7 +97,7 @@ def check_submission(facts: dict, files: dict[str, str], appearance: str) -> dic
         if name.endswith(".py"):
             problems += _python_problems(name, content)
         reserved = _RESERVED_NAMES.intersection(name.casefold().split("/"))
-        if reserved and not name.startswith("frontend-src/"):
+        if reserved and (".gitattributes" in reserved or not name.startswith("frontend-src/")):
             problems.append(f"{name}：{'、'.join(sorted(reserved))} 是平台保留的名字，请改名或移除。")
     problems += _requirement_problems(files.get("backend/requirements.txt", ""))
     for name in ("frontend/index.js", "frontend/index.css", "backend/requirements.lock",

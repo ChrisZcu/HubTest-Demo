@@ -37,6 +37,8 @@ PYPI = "https://pypi.org/simple"
 # 连不上依赖源不是作者的问题，要重试而不是退回。
 _NETWORK = re.compile(r"Failed to fetch|error sending request|Could not connect|timed out|HTTP status server error", re.I)
 _TIMEOUT = 300
+# 每个用户打开市场都会下载全部伙伴的这份资料，不能让一个伙伴把它撑大。
+MAX_RECORD = 64 << 10
 
 
 def _json(value: object) -> str:
@@ -183,13 +185,16 @@ def build(partner: Path, output: Path, cache: Path, *, locked_at: str) -> dict:
         "sourceDigest": package_digest(submission),
         "name": metadata["name"].strip(), "description": metadata.get("description", ""), "icon": metadata.get("icon", ""),
         "notes": facts["notes"], "license": facts.get("license"), "termsVersion": facts["termsVersion"], "lockedAt": locked_at,
-        "permissions": sorted(set(metadata.get("permissions", []))), "externalHosts": external_hosts(files),
+        "permissions": sorted(set(metadata.get("permissions", []))), "externalHosts": external_hosts({**files, "appearance.js": appearance}),
         "platforms": platforms, "minBoxVersion": contract["minBoxVersion"],
         # zip 的字节取决于压缩库版本，不能跨机器比较；这里只记内容，zip 的摘要以发布附件为准。
         "package": {key: packed[key] for key in ("digest", "fileCount", "unpackedSize")},
     }
     (output / "requirements.lock").write_bytes(locked.encode())
-    (output / "build.json").write_bytes(_json(record).encode())
+    raw = _json(record).encode()
+    if len(raw) > MAX_RECORD:
+        raise SubmissionError(["名称、简介、更新说明、权限和外部地址加起来太长，请精简。"])
+    (output / "build.json").write_bytes(raw)
     return record
 
 
@@ -212,7 +217,7 @@ def main() -> int:
                     raise SubmissionError([f"重建结果与仓库里的 {name} 不一致。"])
     except SubmissionError as exc:
         print("\n".join(exc.problems), file=sys.stderr)
-        return 1
+        return 3
     print((options.output / "build.json").read_text(encoding="utf-8"))
     return 0
 
