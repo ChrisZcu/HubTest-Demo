@@ -16,7 +16,7 @@ python3 tools/build_partner.py rebuild partners/<伙伴编号> --output /tmp/che
 
 ## 上架
 
-在 AlayaBox 的 AgentLegoX 里点「上架」即可，不需要 GitHub 账号。本仓库由平台自动写入，不直接接受合并请求。
+先在 AlayaBox 的 AgentLegoX 里把伙伴发布到本机，再到「智能伙伴 › 我的上架」点「上架」即可，不需要 GitHub 账号。本仓库由平台自动写入，不直接接受合并请求。
 
 ## 许可
 
