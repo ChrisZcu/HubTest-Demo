@@ -1,0 +1,26 @@
+{
+  "esbuild": {
+    "linux-x86_64": {
+      "url": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.27.2.tgz",
+      "sha256": "4ac0a36a8573ef6b612263661e7c77343a38789485344e1875cf33a498292310",
+      "member": "package/bin/esbuild"
+    },
+    "darwin-arm64": {
+      "url": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.27.2.tgz",
+      "sha256": "b1651c88b6e0fb9ffea7e3cf2309a74e764598c737a2b48b6627c854290c950c",
+      "member": "package/bin/esbuild"
+    }
+  },
+  "uv": {
+    "linux-x86_64": {
+      "url": "https://github.com/astral-sh/uv/releases/download/0.10.12/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "ec72570c9d1f33021aa80b176d7baba390de2cfeb1abcbefca346d563bf17484",
+      "member": "uv-x86_64-unknown-linux-gnu/uv"
+    },
+    "darwin-arm64": {
+      "url": "https://github.com/astral-sh/uv/releases/download/0.10.12/uv-aarch64-apple-darwin.tar.gz",
+      "sha256": "ae738b5661a900579ec621d3918c0ef17bdec0da2a8a6d8b161137cd15f25414",
+      "member": "uv-aarch64-apple-darwin/uv"
+    }
+  }
+}

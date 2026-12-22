@@ -1,0 +1,27 @@
+# 从公开源码独立重建伙伴包。box-server 只在这里成功之后才给版本签名，
+# 并且会核对本文件和 tools/ 的内容摘要，改动任何一处都会停止签名。
+name: rebuild
+on:
+  push:
+    tags: ["created-*"]
+permissions: {}
+concurrency:
+  group: ${{ github.ref }}
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # 不使用第三方 action，也不使用任何凭据。
+      - name: 取出标签指向的源码
+        run: |
+          git init --quiet .
+          git fetch --quiet --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+      - name: 重建并与仓库里的结果比较
+        run: |
+          partner="${GITHUB_REF_NAME%@*}"
+          version="${GITHUB_REF_NAME##*@}"
+          python3 tools/build_partner.py rebuild "partners/${partner}" --output "${RUNNER_TEMP}/out"
+          python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["version"] != sys.argv[2])' "partners/${partner}/build.json" "${version}"

@@ -1,0 +1,12 @@
+{
+  "minBoxVersion": "2.0.2",
+  "pythonMinor": "3.11",
+  "sdkApi": "box-partner-v1",
+  "uiApi": "2",
+  "launchProtocol": "env-v1",
+  "sdkDependencies": ["httpx>=0.24"],
+  "platforms": {
+    "darwin-arm64": "aarch64-apple-darwin",
+    "win32-amd64": "x86_64-pc-windows-msvc"
+  }
+}
