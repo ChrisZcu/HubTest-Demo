@@ -4,12 +4,12 @@
   "externalHosts": [],
   "icon": "bot",
   "license": null,
-  "lockedAt": "2026-12-22T16:29:54Z",
+  "lockedAt": "2026-12-22T16:47:07Z",
   "minBoxVersion": "2.0.2",
   "name": "市场测试伙伴",
   "notes": "第一个版本",
   "package": {
-    "digest": "4cf54f479a0b67cde03cb411f36ae1d6fe8e22272771e782c51d52e3748b4b40",
+    "digest": "ff71dea44f29addaf75768a4cae90c18613378db00c216a154ae32160c2ef39d",
     "fileCount": 6,
     "unpackedSize": 19146
   },
@@ -23,7 +23,7 @@
     "win32-amd64"
   ],
   "schemaVersion": 1,
-  "sourceDigest": "e098236168bc12cc5e3e2ad2a584906a492ce8b7cc3d676a22541a9f0ce714bd",
+  "sourceDigest": "c37933214996c5968fdff48b832e4515a279d8674af581580d8084f3821c8825",
   "termsVersion": "2026-12-23",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
