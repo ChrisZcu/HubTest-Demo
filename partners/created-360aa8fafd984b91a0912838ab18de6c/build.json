@@ -1,0 +1,29 @@
+{
+  "builder": "hub-build-v1",
+  "description": "记录知识卡片",
+  "externalHosts": [],
+  "icon": "bot",
+  "license": null,
+  "lockedAt": "2026-12-22T17:30:46Z",
+  "minBoxVersion": "2.0.2",
+  "name": "知识卡片（测试）",
+  "notes": "可以记录和查看知识卡片",
+  "package": {
+    "digest": "c7fdd962422c941746707e95754dde99f21ebf17bb793eeaf14404d8696ce2d7",
+    "fileCount": 6,
+    "unpackedSize": 50593
+  },
+  "partnerId": "created-360aa8fafd984b91a0912838ab18de6c",
+  "permissions": [
+    "knowledge.read",
+    "model.run"
+  ],
+  "platforms": [
+    "darwin-arm64",
+    "win32-amd64"
+  ],
+  "schemaVersion": 1,
+  "sourceDigest": "603cd396a1a6a2ca3e43886e37efdff7d3a58164367434b57c1ba92e142eebc3",
+  "termsVersion": "2026-12-23",
+  "version": "1.0.1"
+}
