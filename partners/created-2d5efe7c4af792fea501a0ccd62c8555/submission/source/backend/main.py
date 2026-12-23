@@ -6,7 +6,7 @@ app = FastAPI()
 
 @app.get("/greeting")
 def greeting():
-    return {"message": "来自 AlayaHub 的问候", "version": "1.2.0"}
+    return {"message": "来自 AlayaHub 的问候", "version": "1.0.51"}
 
 @app.get("/health")
 def health():
