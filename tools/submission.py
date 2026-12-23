@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from alayabox_shared.partner_package import PackageError, portable_path, require_distinct_paths
+from safety import safety_problems
 
 PARTNER_ID = re.compile(r"created-[0-9a-f]{32}")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -29,7 +30,7 @@ _CREDENTIALS = {
     "阿里云密钥": re.compile(r"\bLTAI[A-Za-z0-9]{12,30}\b"),
     "Google 密钥": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
     "Slack 令牌": re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}"),
-    "带密码的地址": re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@\"'{}<>$]+:[^\s/@\"'{}<>$]+@[A-Za-z0-9.-]+"),
+    "带密码的地址": re.compile(r"\b[a-z][a-z0-9+.-]{0,30}://[^\s/:@\"'{}<>$]+:[^\s/@\"'{}<>$]+@[A-Za-z0-9.-]+"),
 }
 
 
@@ -104,6 +105,7 @@ def check_submission(facts: dict, files: dict[str, str], appearance: str) -> dic
                  "backend/workshop-environment.json", "backend/editable-dependencies.json"):
         if name in {item.casefold() for item in files}:
             problems.append(f"{name}：由平台生成，不能提交。")
+    problems += safety_problems({**files, "appearance.js": appearance})
     problems += credential_problems({**files, "appearance.js": appearance, "submission.json": json.dumps(facts, ensure_ascii=False)})
     if problems:
         raise SubmissionError(problems)
