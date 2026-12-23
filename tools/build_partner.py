@@ -185,7 +185,7 @@ def build(partner: Path, output: Path, cache: Path, *, locked_at: str) -> dict:
         "sourceDigest": package_digest(submission),
         "name": metadata["name"].strip(), "description": metadata.get("description", ""), "icon": metadata.get("icon", ""),
         "notes": facts["notes"], "license": facts.get("license"), "termsVersion": facts["termsVersion"], "lockedAt": locked_at,
-        "permissions": sorted(set(metadata.get("permissions", []))), "externalHosts": external_hosts({**files, "appearance.js": appearance}),
+        "permissions": sorted(set(metadata.get("permissions", []))), "externalHosts": external_hosts({**files, "../appearance.js": appearance}),
         "platforms": platforms, "minBoxVersion": contract["minBoxVersion"],
         # zip 的字节取决于压缩库版本，不能跨机器比较；这里只记内容，zip 的摘要以发布附件为准。
         "package": {key: packed[key] for key in ("digest", "fileCount", "unpackedSize")},

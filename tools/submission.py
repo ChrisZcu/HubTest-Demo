@@ -105,8 +105,9 @@ def check_submission(facts: dict, files: dict[str, str], appearance: str) -> dic
                  "backend/workshop-environment.json", "backend/editable-dependencies.json"):
         if name in {item.casefold() for item in files}:
             problems.append(f"{name}：由平台生成，不能提交。")
-    problems += safety_problems({**files, "appearance.js": appearance})
-    problems += credential_problems({**files, "appearance.js": appearance, "submission.json": json.dumps(facts, ensure_ascii=False)})
+    # 换个不可能与源码重名的名字，否则会盖住作者自己的同名文件，那个文件就漏检了。
+    everything = {**files, "../appearance.js": appearance, "../submission.json": json.dumps(facts, ensure_ascii=False)}
+    problems += safety_problems(everything) + credential_problems(everything)
     if problems:
         raise SubmissionError(problems)
     return metadata

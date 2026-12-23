@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterator
 
 _RUNNERS = {"exec", "eval", "compile"}
 _DECODERS = {"b64decode", "b32decode", "b16decode", "a85decode", "b85decode", "urlsafe_b64decode", "standard_b64decode",
@@ -46,7 +47,8 @@ _FRONTEND_RULES = (
     (re.compile(r"createElement\s*\(\s*['\"`]script['\"`]|\bimport\s*\(\s*['\"`]https?:|\bimportScripts\s*\("),
      "不能加载外部脚本，请把代码放进项目里。"),
 )
-_FRONTEND_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+# 打包工具会当作代码处理的全部后缀。
+_FRONTEND_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 
 
 def safety_problems(files: dict[str, str]) -> list[str]:
@@ -55,18 +57,36 @@ def safety_problems(files: dict[str, str]) -> list[str]:
         if name.endswith(".py"):
             try:
                 problems += _python(name, content)
-            except RecursionError:
-                problems.append(f"{name}：嵌套太深，无法检查，请简化。")
+            except (RecursionError, MemoryError):
+                problems.append(f"{name}：太大或嵌套太深，无法检查，请拆分或简化。")
         elif name.endswith((".sh", ".bat", ".ps1")):
             found: set[tuple[int, str]] = set()
-            for number, line in enumerate(content.splitlines(), 1):
-                if not line.lstrip().startswith(("#", "::", "REM ")):
-                    _command(number, line, found)
+            for number, line in _shell_lines(content):
+                _command(number, line, found)
             problems += _described(name, found)
-        elif name.endswith(_FRONTEND_SUFFIXES) and ".test." not in name:
-            problems += [f"{name} 第 {content.count(chr(10), 0, match.start()) + 1} 行：{message}"
-                         for pattern, message in _FRONTEND_RULES if (match := pattern.search(content))]
+        elif name.endswith(_FRONTEND_SUFFIXES):
+            code = "\n".join("" if line.lstrip().startswith(("//", "* ")) else line for line in content.split("\n"))
+            problems += [f"{name} 第 {code.count(chr(10), 0, match.start()) + 1} 行：{message}"
+                         for pattern, message in _FRONTEND_RULES if (match := pattern.search(code))]
     return problems
+
+
+def _shell_lines(content: str) -> Iterator[tuple[int, str]]:
+    """去掉注释，把续行接成一条命令。"""
+    start, parts = 1, []
+    for number, line in enumerate(content.splitlines(), 1):
+        line = line.strip()
+        if line.startswith(("#", "::", "REM ")):
+            continue
+        if not parts:
+            start = number
+        continued = line.endswith(("\\", "^", "`"))
+        parts.append(line[:-1] if continued else line)
+        if not continued and not line.endswith("|"):
+            yield start, " ".join(parts)
+            parts = []
+    if parts:
+        yield start, " ".join(parts)
 
 
 def _python(name: str, content: str) -> list[str]:
@@ -75,23 +95,66 @@ def _python(name: str, content: str) -> list[str]:
     except (SyntaxError, ValueError):
         return []  # 语法错误另有提示。
     aliases = _aliases(tree)
+    values = _values(tree)
+    tainted = _tainted(values, aliases)
     found: set[tuple[int, str]] = set()
+    commands: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             path = _path(node.func, aliases)
-            if path[-1] in _RUNNERS and path[:-1] in ((), ("builtins",)) and any(_decoded_or_fetched(item, aliases) for item in _arguments(node)):
+            if path[-1] in _RUNNERS and path[:-1] in ((), ("builtins",)) and any(_decoded_or_fetched(item, aliases, tainted) for item in _arguments(node)):
                 found.add((node.lineno, "不能运行解码出来或从网上下载的代码。"))
             if path[-2:] in (("marshal", "loads"), ("marshal", "load")):
                 found.add((node.lineno, "不能加载编译过的 Python 代码，请提交源码。"))
             if path[0] in _COMMAND_MODULES and path[-1] in _COMMANDS:
                 _command(node.lineno, " ".join(filter(None, map(_text, _arguments(node)))), found)
+                commands.update(item.id for item in _arguments(node) if isinstance(item, ast.Name))
         elif isinstance(node, (ast.List, ast.Tuple)):
             # 命令常常先存进变量再运行。第一项是程序名时才当作命令，免得误伤成段的说明文字。
             if node.elts and re.fullmatch(r"[\w./\\:-]*", _text(node.elts[0])):
                 _command(node.lineno, _text(node), found)
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             found.update((node.lineno, message) for pattern, message in _PATH_RULES if pattern.fullmatch(node.value))
+    for variable in commands:
+        for value in values.get(variable, ()):
+            _command(value.lineno, _text(value), found)
     return _described(name, found)
+
+
+def _values(tree: ast.AST) -> dict[str, list[ast.expr]]:
+    """每个变量在整个文件里被赋过的值，不区分作用域。"""
+    values: dict[str, list[ast.expr]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and node.value:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        for target in targets:
+            if isinstance(target, ast.Name):
+                values.setdefault(target.id, []).append(value)
+    return values
+
+
+def _tainted(values: dict[str, list[ast.expr]], aliases: dict[str, tuple[str, ...]]) -> set[str]:
+    """值来自解码或下载的变量，包括辗转赋值得到的。"""
+    used_by: dict[str, set[str]] = {}
+    pending = []
+    for name, items in values.items():
+        for value in items:
+            if _decoded_or_fetched(value, aliases, set()):
+                pending.append(name)
+            for item in ast.walk(value):
+                if isinstance(item, ast.Name):
+                    used_by.setdefault(item.id, set()).add(name)
+    found: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name not in found:
+            found.add(name)
+            pending.extend(used_by.get(name, ()))
+    return found
 
 
 def _described(name: str, found: set[tuple[int, str]]) -> list[str]:
@@ -133,8 +196,10 @@ def _path(node: ast.expr, aliases: dict[str, tuple[str, ...]]) -> tuple[str, ...
     return ("",)
 
 
-def _decoded_or_fetched(node: ast.expr, aliases: dict[str, tuple[str, ...]]) -> bool:
+def _decoded_or_fetched(node: ast.expr, aliases: dict[str, tuple[str, ...]], tainted: set[str]) -> bool:
     for item in ast.walk(node):
+        if isinstance(item, ast.Name) and item.id in tainted:
+            return True
         if isinstance(item, ast.Call):
             path = _path(item.func, aliases)
             if path[-1] in _DECODERS | _FETCHERS or path[0] in _FETCH_MODULES and path[-1] in _FETCH_METHODS:
