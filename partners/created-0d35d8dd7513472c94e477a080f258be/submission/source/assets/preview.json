@@ -1,0 +1,63 @@
+{
+  "files": {
+    "需求清单样例.csv": "标题,描述,来源,类别,优先级,预估工时\n评价页支持按标签筛选,客户希望按评价标签快速筛选评价,客户反馈,功能,P2,5\n修复导出 CSV 中文乱码,导出文件用 Excel 打开出现乱码,线上问题,缺陷,P1,3\n统计页加载提速,首屏统计加载超过 3 秒,内部改进,优化,P1,4\n不是有效优先级的需求,用来演示逐行校验失败,内部改进,功能,P9,2\n",
+    "需求清单样例.txt": "考核页支持导出个人成绩\n修复审批流重复提醒\n帮助中心增加快捷键说明\n"
+  },
+  "setup": [
+    {"method": "POST", "path": "/members", "json": {"name": "林晓", "role": "后端开发", "capacity": 5}},
+    {"method": "POST", "path": "/members", "json": {"name": "周宁", "role": "前端开发", "capacity": 5}},
+    {"method": "POST", "path": "/members", "json": {"name": "苏禾", "role": "数据分析", "capacity": 4}},
+    {"method": "POST", "path": "/members", "json": {"name": "陈默", "role": "测试与质量", "capacity": 5}},
+    {"method": "POST", "path": "/members", "json": {"name": "顾言", "role": "产品设计", "capacity": 4}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "导出需求明细报表", "detail": "运营每周需要从需求派发台导出明细，按类别与状态汇总后发给业务方。", "source": "运营活动", "category": "数据", "priority": "P1", "estimatedHours": 6}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "登录页偶发超时修复", "detail": "部分客户反馈登录页在早晚高峰出现 10 秒以上超时，需要排查会话刷新逻辑。", "source": "线上问题", "category": "缺陷", "priority": "P0", "estimatedHours": 4}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "客户批量导入支持 Excel", "detail": "客户侧需求清单多为 Excel，希望直接上传 xlsx 并自动映射列名。", "source": "客户反馈", "category": "功能", "priority": "P1", "estimatedHours": 8}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "需求列表增加负责人筛选", "detail": "需求多起来后按负责人筛选更高效，支持与状态筛选组合。", "source": "内部改进", "category": "优化", "priority": "P2", "estimatedHours": 3}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "派发通知支持站内提醒", "detail": "需求派发后在站内提醒负责人，避免遗漏已派发的需求。", "source": "产品规划", "category": "功能", "priority": "P2", "estimatedHours": 5}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "统计页增加周环比", "detail": "汇总指标旁显示与上周的对比，帮助判断需求积压趋势。", "source": "产品规划", "category": "数据", "priority": "P3", "estimatedHours": 4}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "移动端适配窄窗口布局", "detail": "窄窗口下清单与方案要能单栏浏览，主操作仍在第一屏。", "source": "内部改进", "category": "优化", "priority": "P1", "estimatedHours": 5}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "成员容量超限时给出提醒", "detail": "成员在办需求达到每周可承接量时，在负载条上提示超载并阻止继续派发。", "source": "内部改进", "category": "功能", "priority": "P2", "estimatedHours": 3}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "补充接口错误码文档", "detail": "整理派发与状态流转的 400/404/409 错误码及中文提示。", "source": "客户反馈", "category": "优化", "priority": "P3", "estimatedHours": 2}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "需求去重提醒", "detail": "登记需求时若标题与已有需求高度相似，给出可能重复的提醒。", "source": "产品规划", "category": "功能", "priority": "P1", "estimatedHours": 6}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "导入模板下载", "detail": "在导入清单弹层里提供 CSV 与 JSON 模板下载。", "source": "客户反馈", "category": "功能", "priority": "P2", "estimatedHours": 3}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "看板分类分布图例对齐", "detail": "类别分布图在窄窗口下换行时图例与色块错位。", "source": "内部改进", "category": "缺陷", "priority": "P2", "estimatedHours": 2}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "需求编号自动生成", "detail": "登记需求时自动生成 REQ-xxxx 编号，保证编号连续可追踪。", "source": "内部改进", "category": "功能", "priority": "P1", "estimatedHours": 4}},
+    {"method": "POST", "path": "/requirements", "json": {"title": "统计接口响应优化", "detail": "统计接口在 500 条需求时响应超过 1 秒，需要合并查询。", "source": "线上问题", "category": "优化", "priority": "P2", "estimatedHours": 3}},
+    {"method": "POST", "path": "/requirements/REQ-0001/dispatch", "json": {"assigneeId": "M-0001", "note": "报表导出涉及数据查询与分页导出，后端开发林晓当前在办 0 条、容量 5 条。"}},
+    {"method": "POST", "path": "/requirements/REQ-0002/dispatch", "json": {"assigneeId": "M-0002", "note": "登录页超时首先排查前端会话刷新，前端开发周宁已接。"}},
+    {"method": "PATCH", "path": "/requirements/REQ-0002/status", "json": {"status": "处理中"}},
+    {"method": "POST", "path": "/requirements/REQ-0003/dispatch", "json": {"assigneeId": "M-0003", "note": "Excel 列映射与数据导入交给数据分析苏禾。"}},
+    {"method": "PATCH", "path": "/requirements/REQ-0003/status", "json": {"status": "处理中"}},
+    {"method": "PATCH", "path": "/requirements/REQ-0003/status", "json": {"status": "已完成"}},
+    {"method": "POST", "path": "/requirements/REQ-0004/dispatch", "json": {"assigneeId": "M-0004", "note": "筛选组合的边界情况交给测试与质量陈默验证。"}},
+    {"method": "PATCH", "path": "/requirements/REQ-0004/status", "json": {"status": "处理中"}},
+    {"method": "PATCH", "path": "/requirements/REQ-0004/status", "json": {"status": "已完成"}},
+    {"method": "POST", "path": "/requirements/REQ-0005/dispatch", "json": {"assigneeId": "M-0005", "note": "站内提醒的位置与文案属于产品设计，顾言跟进。"}},
+    {"method": "POST", "path": "/agent/tools/save_dispatch_plan", "json": {"input": {"summary": "按专长匹配与在办负载，先为 3 条待派发需求给出负责人与理由；其余待派发需求可在下一轮分析中补齐。", "suggestions": [
+      {"requirementId": "REQ-0006", "assigneeId": "M-0003", "priority": "P3", "reason": "周环比属于统计口径与数据聚合，数据分析苏禾当前在办 0 条、每周可承接 4 条。"},
+      {"requirementId": "REQ-0007", "assigneeId": "M-0002", "priority": "P1", "reason": "窄窗口自适应是前端布局工作，前端开发周宁当前在办 1 条、剩余容量 4 条。"},
+      {"requirementId": "REQ-0008", "assigneeId": "M-0001", "priority": "P2", "reason": "容量校验落在派发与统计接口，后端开发林晓当前在办 1 条、剩余容量 4 条。"}
+    ]}}}
+  ],
+  "scenes": [
+    {"name": "打开需求详情", "actions": [
+      {"type": "clickText", "text": "派发通知支持站内提醒"}
+    ]},
+    {"name": "登记需求缺标题", "actions": [
+      {"type": "clickText", "text": "登记需求"},
+      {"type": "clickText", "text": "保存需求", "primary": true}
+    ]},
+    {"name": "导入清单部分成功", "actions": [
+      {"type": "clickText", "text": "导入清单"},
+      {"type": "upload", "selector": "input[type=file]", "file": "需求清单样例.csv"},
+      {"type": "clickText", "text": "开始导入"}
+    ]},
+    {"name": "全部采纳派发方案", "actions": [
+      {"type": "clickText", "text": "全部采纳并派发"}
+    ]},
+    {"name": "智能分析派发", "actions": [
+      {"type": "clickText", "text": "智能分析派发"},
+      {"type": "wait", "ms": 4000}
+    ]}
+  ]
+}
