@@ -4,14 +4,14 @@
   "externalHosts": [],
   "icon": "bot",
   "license": null,
-  "lockedAt": "2026-12-23T03:38:40Z",
+  "lockedAt": "2026-12-23T03:53:44Z",
   "minBoxVersion": "2.0.2",
   "name": "知识卡片（测试）",
-  "notes": "可以记录和查看知识卡片",
+  "notes": "换了标题",
   "package": {
-    "digest": "2d1b87d3c19f2b48e4047e3e94b57cf55e56f419b8ef8d88d07ae595cc5f31d1",
+    "digest": "8091e265770f8a048c540097a468f4612dac77da3d6612d97f91a804f4168230",
     "fileCount": 6,
-    "unpackedSize": 63644
+    "unpackedSize": 63646
   },
   "partnerId": "created-65fb7343e0ae4bfba1e6848b3bd3a808",
   "permissions": [
@@ -23,7 +23,7 @@
     "win32-amd64"
   ],
   "schemaVersion": 1,
-  "sourceDigest": "15de7bddcb02d4a57d622fc02b16c91f52f9519dd55bd13f8c4d239bbf65901d",
+  "sourceDigest": "b95db09204adc043cea65119a7468f155a14e9cf1213c31099b9a3820b3d7cd5",
   "termsVersion": "2026-12-23",
-  "version": "1.0.1"
+  "version": "1.0.2"
 }
