@@ -14,7 +14,7 @@ function Panel({partner,moduleId,isPreview=false}) {
     const value=await response.json();setSaved(value.data.text);
   }
   React.useEffect(()=>{if(!isPreview)request({text:''}).catch(e=>setError(String(e)))},[moduleId,isPreview]);
-  return <Paper p="xl"><Title>我的知识卡片</Title><Text>记录今天最有趣的发现</Text>
+  return <Paper p="xl"><Title>我的知识卡片 2</Title><Text>记录今天最有趣的发现</Text>
     <TextInput label="卡片内容" value={text} onChange={e=>setText(e.currentTarget.value)}/>
     <Button disabled={isPreview} onClick={()=>request({text}).catch(e=>setError(String(e)))}>保存卡片</Button>
     <Text>{saved}</Text><Text>{error}</Text>
