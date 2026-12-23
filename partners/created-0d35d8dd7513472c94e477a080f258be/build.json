@@ -1,0 +1,28 @@
+{
+  "builder": "hub-build-v1",
+  "description": "把零散需求统一登记并实时统计分布与成员负载，借助模型给出带理由的派发建议，并推进每条需求的负责人与状态。",
+  "externalHosts": [],
+  "icon": "bot",
+  "license": null,
+  "lockedAt": "2026-12-23T09:08:55Z",
+  "minBoxVersion": "2.0.2",
+  "name": "需求派发台",
+  "notes": "",
+  "package": {
+    "digest": "817c28a25b483885ecf6580542e613a8c865e86f94f2b35be9f1611df54fd825",
+    "fileCount": 18,
+    "unpackedSize": 244053
+  },
+  "partnerId": "created-0d35d8dd7513472c94e477a080f258be",
+  "permissions": [
+    "model.run"
+  ],
+  "platforms": [
+    "darwin-arm64",
+    "win32-amd64"
+  ],
+  "schemaVersion": 1,
+  "sourceDigest": "71618ad2a55ba2b6cb1c5913dbcd0fe2a75457d3075aa0cee90b911092ff0bd8",
+  "termsVersion": "2026-12-23",
+  "version": "1.0.0"
+}
