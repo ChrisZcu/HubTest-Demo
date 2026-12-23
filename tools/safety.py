@@ -47,6 +47,8 @@ _FRONTEND_RULES = (
     (re.compile(r"createElement\s*\(\s*['\"`]script['\"`]|\bimport\s*\(\s*['\"`]https?:|\bimportScripts\s*\("),
      "不能加载外部脚本，请把代码放进项目里。"),
 )
+# 行首或空白之后的 //，以及文档注释里以 * 开头的行。网址里的 // 前面没有空白。
+_LINE_COMMENT = re.compile(r"(?:^|(?<=\s))(?://|\* ).*", re.M)
 # 打包工具会当作代码处理的全部后缀。
 _FRONTEND_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 
@@ -65,7 +67,7 @@ def safety_problems(files: dict[str, str]) -> list[str]:
                 _command(number, line, found)
             problems += _described(name, found)
         elif name.endswith(_FRONTEND_SUFFIXES):
-            code = "\n".join("" if line.lstrip().startswith(("//", "* ")) else line for line in content.split("\n"))
+            code = _LINE_COMMENT.sub("", content)
             problems += [f"{name} 第 {code.count(chr(10), 0, match.start()) + 1} 行：{message}"
                          for pattern, message in _FRONTEND_RULES if (match := pattern.search(code))]
     return problems
@@ -178,14 +180,17 @@ def _arguments(node: ast.Call) -> list[ast.expr]:
 
 
 def _aliases(tree: ast.AST) -> dict[str, tuple[str, ...]]:
-    """import x as y、from x import y as z 之后的名字各自指什么。"""
+    """import x as y、from x import y as z、y = x.z 之后的名字各自指什么。"""
     names: dict[str, tuple[str, ...]] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names.update({item.asname: tuple(item.name.split(".")) for item in node.names if item.asname})
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
             names.update({item.asname or item.name: (*node.module.split("."), item.name) for item in node.names})
-    return names
+    functions = {target.id: _path(node.value, names) for node in ast.walk(tree)
+                 if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Attribute, ast.Name))
+                 for target in node.targets if isinstance(target, ast.Name)}
+    return {**functions, **names}
 
 
 def _path(node: ast.expr, aliases: dict[str, tuple[str, ...]]) -> tuple[str, ...]:

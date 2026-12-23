@@ -139,7 +139,9 @@ def _metadata(facts: dict, raw: str, problems: list[str]) -> dict:
 def _python_problems(name: str, content: str) -> list[str]:
     try:
         tree = ast.parse(content, filename=name)
-    except (SyntaxError, ValueError, RecursionError) as exc:
+    except (RecursionError, MemoryError):
+        return []  # 恶意代码检查会报告无法检查。
+    except (SyntaxError, ValueError) as exc:
         return [f"{name}：Python 语法错误（第 {getattr(exc, 'lineno', None) or '?'} 行）。"]
     problems = []
     for node in ast.walk(tree):
